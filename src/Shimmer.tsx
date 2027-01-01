@@ -41,12 +41,15 @@ export const Shimmer = ({
   const [offset, setOffset] = useState(0);
   const [componentWidth, setComponentWidth] = useState(0);
 
+  const increaseActiveShimmers = shimmer?.increaseActiveShimmers;
+  const decreaseActiveShimmers = shimmer?.decreaseActiveShimmers;
+
   useEffect(() => {
-    shimmer?.increaseActiveShimmers();
+    increaseActiveShimmers?.();
     return () => {
-      shimmer?.decreaseActiveShimmers();
+      decreaseActiveShimmers?.();
     };
-  }, [shimmer]);
+  }, [increaseActiveShimmers, decreaseActiveShimmers]);
 
   const measure = useCallback(
     (event: LayoutChangeEvent) => {

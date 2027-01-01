@@ -1,7 +1,8 @@
 import {
   createContext,
-  useEffect,
-  useState,
+  useCallback,
+  useMemo,
+  useRef,
   type FunctionComponent,
 } from 'react';
 import {
@@ -34,50 +35,47 @@ const ShimmerProvider: FunctionComponent<ShimmerProviderProps> = ({
   duration = 3000,
   gradientConfig,
 }) => {
-  const [activeShimmers, setActiveShimmers] = useState(0);
-  const [isShimmerActive, setIsShimmerActive] = useState(false);
   const progress = useSharedValue(0);
+  // A ref, because counting in state re-rendered the provider and every
+  // Shimmer under it each time one mounted or unmounted.
+  const activeShimmers = useRef(0);
 
-  useEffect(() => {
-    if (!isShimmerActive && activeShimmers > 0) {
-      setIsShimmerActive(true);
-      progress.value = 0;
-      progress.value = withRepeat(
-        withTiming(1, {
-          duration: duration,
-        }),
-        -1,
-        false,
-        undefined,
-        ReduceMotion.System
-      );
+  const increaseActiveShimmers = useCallback(() => {
+    activeShimmers.current += 1;
+    if (activeShimmers.current > 1) {
+      return;
     }
+    progress.value = 0;
+    progress.value = withRepeat(
+      withTiming(1, {
+        duration: duration,
+      }),
+      -1,
+      false,
+      undefined,
+      ReduceMotion.System
+    );
+  }, [progress, duration]);
 
-    if (isShimmerActive && activeShimmers === 0) {
+  const decreaseActiveShimmers = useCallback(() => {
+    activeShimmers.current -= 1;
+    if (activeShimmers.current === 0) {
       cancelAnimation(progress);
-      setIsShimmerActive(false);
     }
-  }, [activeShimmers, isShimmerActive, progress, duration]);
+  }, [progress]);
 
-  const increaseActiveShimmers = () => {
-    setActiveShimmers((prev) => prev + 1);
-  };
-
-  const decreaseActiveShimmers = () => {
-    setActiveShimmers((prev) => Math.max(prev - 1, 0));
-  };
+  const value = useMemo(
+    () => ({
+      progress,
+      gradientConfig,
+      increaseActiveShimmers,
+      decreaseActiveShimmers,
+    }),
+    [progress, gradientConfig, increaseActiveShimmers, decreaseActiveShimmers]
+  );
 
   return (
-    <ShimmerContext.Provider
-      value={{
-        progress,
-        gradientConfig,
-        increaseActiveShimmers,
-        decreaseActiveShimmers,
-      }}
-    >
-      {children}
-    </ShimmerContext.Provider>
+    <ShimmerContext.Provider value={value}>{children}</ShimmerContext.Provider>
   );
 };
 export { ShimmerContext, ShimmerProvider };
